@@ -1271,7 +1271,7 @@
     "plan_name": "خطة {{name}}",
     "trial_days": "تجربة مجانية {{days}} يوم",
     "no_card_needed": "بدون الحاجة لبطاقة",
-    "price_after_trial": "${{price}}/شهرياً بعد التجربة · إلغاء في أي وقت",
+    "price_after_trial": "{{price}} {{currency}}/شهرياً بعد التجربة · إلغاء في أي وقت",
     "store_info_heading": "معلومات المتجر",
     "field_store_name": "اسم المتجر",
     "placeholder_store_name": "متجري الرائع",

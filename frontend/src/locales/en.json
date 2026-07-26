@@ -1272,7 +1272,7 @@
     "plan_name": "{{name}} Plan",
     "trial_days": "{{days}}-day free trial",
     "no_card_needed": "No card needed",
-    "price_after_trial": "${{price}}/month after trial · Cancel anytime",
+    "price_after_trial": "{{price}} {{currency}}/month after trial · Cancel anytime",
     "store_info_heading": "Store Information",
     "field_store_name": "Store Name",
     "placeholder_store_name": "My Awesome Store",

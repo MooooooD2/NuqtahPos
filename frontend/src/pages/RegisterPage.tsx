@@ -12,6 +12,7 @@ import {
   Check, Sparkles, ShoppingCart, UtensilsCrossed, Pill, HardHat, LayoutGrid, ChevronRight, Syringe, Home, Globe,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { currencyLabel } from '@/constants/currencies'
 
 interface Plan {
   id: string
@@ -19,6 +20,11 @@ interface Plan {
   monthly_price: number
   trial_days: number
   features: ({ en: string; ar: string } | string)[]
+}
+
+interface ContactInfo {
+  currency?: string
+  promo_discount_percent?: number
 }
 
 const SAVED_CODE_KEY = 'pos-company-code'
@@ -169,6 +175,7 @@ export default function RegisterPage() {
   const [showConfirm, setShowConfirm] = useState(false)
   const [loading, setLoading] = useState(false)
   const [plan, setPlan] = useState<Plan | null>(null)
+  const [contact, setContact] = useState<ContactInfo | null>(null)
 
   useEffect(() => {
     api.get('/public/plans')
@@ -177,7 +184,13 @@ export default function RegisterPage() {
         setPlan(found ?? (r.data.plans as Plan[])[0] ?? null)
       })
       .catch(() => {})
+    api.get('/public/contact').then((r) => setContact(r.data)).catch(() => {})
   }, [planId])
+
+  const currency = currencyLabel(contact?.currency, isAr)
+  const promoPercent = contact?.promo_discount_percent ?? 0
+  const discountedMonthlyPrice = (price: number) =>
+    promoPercent > 0 ? Math.round(price * (1 - promoPercent / 100)) : price
 
   const { register, handleSubmit, setError, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -373,7 +386,7 @@ export default function RegisterPage() {
                       </span>
                     </div>
                     <p className="text-xs text-slate-400">
-                      {t('register.price_after_trial', { price: plan.monthly_price })}
+                      {t('register.price_after_trial', { price: discountedMonthlyPrice(plan.monthly_price), currency })}
                     </p>
                     {plan.features.slice(0, 3).map((f, i) => (
                       <div key={i} className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
