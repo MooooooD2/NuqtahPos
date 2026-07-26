@@ -81,5 +81,9 @@ class PlanSeeder extends Seeder
         \Illuminate\Support\Facades\DB::connection('mysql')
             ->table('settings')
             ->updateOrInsert(['key' => 'landing_annual_discount_percent'], ['value' => '17']);
+        // Sitewide promo discount shown as a strikethrough price on every plan — matches the launch-offer popup copy
+        \Illuminate\Support\Facades\DB::connection('mysql')
+            ->table('settings')
+            ->updateOrInsert(['key' => 'landing_promo_discount_percent'], ['value' => '10']);
     }
 }

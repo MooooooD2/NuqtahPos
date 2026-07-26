@@ -99,6 +99,20 @@ export default function AdminPlansPage() {
     onError: () => toast.error(isAr ? 'خطأ' : 'Error'),
   })
 
+  const { data: promoData } = useQuery({
+    queryKey: ['admin-landing-promo'],
+    queryFn: () => apiGet<{ percent: number }>('/admin/landing-promo'),
+    staleTime: 30_000,
+  })
+
+  const [promoInput, setPromoInput] = useState<number | null>(null)
+
+  const promoMut = useMutation({
+    mutationFn: (percent: number) => apiPatch('/admin/landing-promo', { percent }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-landing-promo'] }); toast.success(isAr ? 'تم تحديث الخصم العام' : 'Promo updated') },
+    onError: () => toast.error(isAr ? 'خطأ' : 'Error'),
+  })
+
   const plans = data?.plans ?? []
   const currency = currencyLabel(currencyData?.currency, isAr)
   const tenantCounts = data?.tenant_counts ?? {}
@@ -219,6 +233,20 @@ export default function AdminPlansPage() {
               onChange={(e) => setDiscountInput(e.target.value === '' ? 0 : +e.target.value)}
               onBlur={() => { if (discountInput !== null) { discountMut.mutate(discountInput); setDiscountInput(null) } }}
               disabled={discountMut.isPending}
+              className="input !h-auto !w-16 !py-1 !text-xs"
+            />
+          </div>
+          <div className="flex items-center gap-1.5 rounded-lg border border-amber-300 dark:border-amber-600 bg-amber-50 dark:bg-amber-900/20 px-2.5 py-1.5">
+            <Percent className="h-3.5 w-3.5 text-amber-500" />
+            <span className="text-xs text-amber-700 dark:text-amber-400">{isAr ? 'خصم عام على كل الباقات %' : 'Sitewide promo discount %'}</span>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              value={promoInput ?? promoData?.percent ?? 0}
+              onChange={(e) => setPromoInput(e.target.value === '' ? 0 : +e.target.value)}
+              onBlur={() => { if (promoInput !== null) { promoMut.mutate(promoInput); setPromoInput(null) } }}
+              disabled={promoMut.isPending}
               className="input !h-auto !w-16 !py-1 !text-xs"
             />
           </div>

@@ -69,7 +69,7 @@ interface Plan {
   features: (PlanFeature | string)[]
 }
 interface PaymentMethod { id: number; method: string; account_number: string }
-interface ContactInfo   { whatsapp: string; currency?: string; annual_discount_percent?: number }
+interface ContactInfo   { whatsapp: string; currency?: string; annual_discount_percent?: number; promo_discount_percent?: number }
 
 /* ─── Static data ───────────────────────────────────────────────────────── */
 
@@ -280,6 +280,7 @@ export default function LandingPage() {
     : null
   const currency = currencyLabel(contact?.currency, language === 'ar')
   const annualSavePercent = contact?.annual_discount_percent ?? 17
+  const promoPercent = contact?.promo_discount_percent ?? 0
 
   return (
     <div className="min-h-screen bg-white text-slate-900 antialiased">
@@ -543,8 +544,13 @@ export default function LandingPage() {
                 const price     = billingCycle === 'annual' && plan.annual_price
                   ? Math.round(plan.annual_price / 12)
                   : plan.monthly_price
-                const billedAs  = billingCycle === 'annual' && plan.annual_price
-                  ? `${plan.annual_price} ${currency}/${t('landing.pricing.annual').toLowerCase()}`
+                const billedAmount = billingCycle === 'annual' && plan.annual_price ? plan.annual_price : null
+                const discountedPrice = promoPercent > 0 ? Math.round(price * (1 - promoPercent / 100)) : price
+                const discountedBilledAmount = billedAmount !== null && promoPercent > 0
+                  ? Math.round(billedAmount * (1 - promoPercent / 100))
+                  : billedAmount
+                const billedAs  = billedAmount !== null
+                  ? `${discountedBilledAmount} ${currency}/${t('landing.pricing.annual').toLowerCase()}`
                   : null
 
                 return (
@@ -570,10 +576,18 @@ export default function LandingPage() {
                     {/* Header */}
                     <div className="mb-6">
                       <h3 className="mb-2 text-xl font-bold text-slate-900">{plan.name}</h3>
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-4xl font-extrabold text-slate-900">{price}</span>
+                      <div className="flex items-baseline gap-1.5 flex-wrap">
+                        {promoPercent > 0 && (
+                          <span className="text-lg font-medium text-slate-400 line-through">{price}</span>
+                        )}
+                        <span className="text-4xl font-extrabold text-slate-900">{discountedPrice}</span>
                         <span className="text-sm font-semibold text-slate-500">{currency}</span>
                         <span className="text-slate-500">{t('landing.pricing.per_month')}</span>
+                        {promoPercent > 0 && (
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                            -{promoPercent}%
+                          </span>
+                        )}
                       </div>
                       {billedAs && <p className="mt-1 text-xs text-slate-500">{t('landing.pricing.billed_as', { amount: billedAs })}</p>}
                       <p className="mt-2 text-xs text-slate-500">
