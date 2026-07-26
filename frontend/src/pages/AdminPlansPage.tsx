@@ -6,7 +6,7 @@ import LoadingSpinner from '@/components/common/LoadingSpinner'
 import Modal from '@/components/common/Modal'
 import toast from 'react-hot-toast'
 import { clsx } from 'clsx'
-import { Tag, Plus, ToggleLeft, ToggleRight, Trash2, Pencil, Check, Globe2 } from 'lucide-react'
+import { Tag, Plus, ToggleLeft, ToggleRight, Trash2, Pencil, Check, Globe2, Percent } from 'lucide-react'
 import { LANDING_CURRENCIES, currencyLabel } from '@/constants/currencies'
 
 type PlanFeature = string | { ar: string; en: string }
@@ -82,6 +82,20 @@ export default function AdminPlansPage() {
   const currencyMut = useMutation({
     mutationFn: (currency: string) => apiPatch('/admin/landing-currency', { currency }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-landing-currency'] }); toast.success(isAr ? 'تم تحديث العملة' : 'Currency updated') },
+    onError: () => toast.error(isAr ? 'خطأ' : 'Error'),
+  })
+
+  const { data: discountData } = useQuery({
+    queryKey: ['admin-landing-discount'],
+    queryFn: () => apiGet<{ percent: number }>('/admin/landing-discount'),
+    staleTime: 30_000,
+  })
+
+  const [discountInput, setDiscountInput] = useState<number | null>(null)
+
+  const discountMut = useMutation({
+    mutationFn: (percent: number) => apiPatch('/admin/landing-discount', { percent }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-landing-discount'] }); toast.success(isAr ? 'تم تحديث نسبة الخصم' : 'Discount updated') },
     onError: () => toast.error(isAr ? 'خطأ' : 'Error'),
   })
 
@@ -193,6 +207,20 @@ export default function AdminPlansPage() {
                 <option key={c.code} value={c.code}>{c.code} ({isAr ? c.ar : c.en})</option>
               ))}
             </select>
+          </div>
+          <div className="flex items-center gap-1.5 rounded-lg border border-gray-200 dark:border-gray-600 px-2.5 py-1.5">
+            <Percent className="h-3.5 w-3.5 text-gray-400" />
+            <span className="text-xs text-gray-500">{isAr ? 'نسبة خصم الاشتراك السنوي' : 'Annual discount %'}</span>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              value={discountInput ?? discountData?.percent ?? 17}
+              onChange={(e) => setDiscountInput(e.target.value === '' ? 0 : +e.target.value)}
+              onBlur={() => { if (discountInput !== null) { discountMut.mutate(discountInput); setDiscountInput(null) } }}
+              disabled={discountMut.isPending}
+              className="input !h-auto !w-16 !py-1 !text-xs"
+            />
           </div>
           <button onClick={openCreate} className="btn btn-primary flex items-center gap-2">
             <Plus className="h-4 w-4" /> {isAr ? 'خطة جديدة' : 'New Plan'}

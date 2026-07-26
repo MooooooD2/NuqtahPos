@@ -69,7 +69,7 @@ interface Plan {
   features: (PlanFeature | string)[]
 }
 interface PaymentMethod { id: number; method: string; account_number: string }
-interface ContactInfo   { whatsapp: string; currency?: string }
+interface ContactInfo   { whatsapp: string; currency?: string; annual_discount_percent?: number }
 
 /* ─── Static data ───────────────────────────────────────────────────────── */
 
@@ -279,15 +279,7 @@ export default function LandingPage() {
     ? `https://wa.me/${waNumber.replace(/\D/g, '')}?text=${encodeURIComponent('Hello! I\'m interested in Nuqtah POS.')}`
     : null
   const currency = currencyLabel(contact?.currency, language === 'ar')
-
-  const annualSavePercent = (() => {
-    const rates = plans
-      .filter((p) => p.annual_price && p.monthly_price > 0)
-      .map((p) => 1 - (p.annual_price as number) / (p.monthly_price * 12))
-      .filter((r) => r > 0)
-    if (!rates.length) return 0
-    return Math.round((rates.reduce((a, b) => a + b, 0) / rates.length) * 100)
-  })()
+  const annualSavePercent = contact?.annual_discount_percent ?? 17
 
   return (
     <div className="min-h-screen bg-white text-slate-900 antialiased">

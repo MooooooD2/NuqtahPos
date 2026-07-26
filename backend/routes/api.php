@@ -62,7 +62,7 @@ Route::prefix('public')->group(function () {
     Route::get('/contact', function () {
         $settings = \Illuminate\Support\Facades\DB::connection('mysql')
             ->table('settings')
-            ->whereIn('key', ['store_name', 'store_phone', 'store_email', 'saas_whatsapp_number', 'landing_currency'])
+            ->whereIn('key', ['store_name', 'store_phone', 'store_email', 'saas_whatsapp_number', 'landing_currency', 'landing_annual_discount_percent'])
             ->pluck('value', 'key');
 
         // WhatsApp number: payment account → saas_whatsapp_number setting → store_phone
@@ -79,6 +79,7 @@ Route::prefix('public')->group(function () {
             'email'    => $settings->get('store_email', ''),
             'whatsapp' => $whatsapp,
             'currency' => $settings->get('landing_currency', 'EGP'),
+            'annual_discount_percent' => (int) $settings->get('landing_annual_discount_percent', 17),
         ]);
     });
 });
@@ -552,6 +553,24 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->prefix('admin')->group(fun
             ->table('settings')
             ->updateOrInsert(['key' => 'landing_currency'], ['value' => $data['currency']]);
         return response()->json(['success' => true, 'currency' => $data['currency']]);
+    });
+
+    // Landing page "Save X%" annual-billing badge (stored in central DB, admin-editable)
+    Route::get('/landing-discount', function () {
+        $val = \Illuminate\Support\Facades\DB::connection('mysql')
+            ->table('settings')
+            ->where('key', 'landing_annual_discount_percent')
+            ->value('value');
+        return response()->json(['percent' => $val !== null ? (int) $val : 17]);
+    });
+    Route::patch('/landing-discount', function (\Illuminate\Http\Request $request) {
+        $data = $request->validate([
+            'percent' => 'required|integer|min:0|max:100',
+        ]);
+        \Illuminate\Support\Facades\DB::connection('mysql')
+            ->table('settings')
+            ->updateOrInsert(['key' => 'landing_annual_discount_percent'], ['value' => $data['percent']]);
+        return response()->json(['success' => true, 'percent' => $data['percent']]);
     });
 });
 
