@@ -13,8 +13,8 @@ class PlanSeeder extends Seeder
             [
                 'id' => 'basic',
                 'name' => 'Basic',
-                'monthly_price' => 49,
-                'annual_price' => 490,
+                'monthly_price' => 700,
+                'annual_price' => 7000,
                 'trial_days' => 14,
                 'max_users' => 3,
                 'max_products' => 500,
@@ -31,8 +31,8 @@ class PlanSeeder extends Seeder
             [
                 'id' => 'pro',
                 'name' => 'Pro',
-                'monthly_price' => 99,
-                'annual_price' => 990,
+                'monthly_price' => 1300,
+                'annual_price' => 13000,
                 'trial_days' => 14,
                 'max_users' => 10,
                 'max_products' => null,
@@ -51,8 +51,8 @@ class PlanSeeder extends Seeder
             [
                 'id' => 'enterprise',
                 'name' => 'Enterprise',
-                'monthly_price' => 199,
-                'annual_price' => 1990,
+                'monthly_price' => 2500,
+                'annual_price' => 25000,
                 'trial_days' => 30,
                 'max_users' => null,
                 'max_products' => null,
@@ -73,5 +73,13 @@ class PlanSeeder extends Seeder
         foreach ($plans as $data) {
             Plan::updateOrCreate(['id' => $data['id']], $data);
         }
+
+        // Landing page defaults — currency shown on public pricing + the "Save X%" annual badge
+        \Illuminate\Support\Facades\DB::connection('mysql')
+            ->table('settings')
+            ->updateOrInsert(['key' => 'landing_currency'], ['value' => 'EGP']);
+        \Illuminate\Support\Facades\DB::connection('mysql')
+            ->table('settings')
+            ->updateOrInsert(['key' => 'landing_annual_discount_percent'], ['value' => '17']);
     }
 }
