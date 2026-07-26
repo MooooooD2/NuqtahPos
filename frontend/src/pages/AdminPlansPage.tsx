@@ -6,7 +6,8 @@ import LoadingSpinner from '@/components/common/LoadingSpinner'
 import Modal from '@/components/common/Modal'
 import toast from 'react-hot-toast'
 import { clsx } from 'clsx'
-import { Tag, Plus, ToggleLeft, ToggleRight, Trash2, Pencil, Check } from 'lucide-react'
+import { Tag, Plus, ToggleLeft, ToggleRight, Trash2, Pencil, Check, Globe2 } from 'lucide-react'
+import { LANDING_CURRENCIES, currencyLabel } from '@/constants/currencies'
 
 type PlanFeature = string | { ar: string; en: string }
 
@@ -72,7 +73,20 @@ export default function AdminPlansPage() {
     staleTime: 30_000,
   })
 
+  const { data: currencyData } = useQuery({
+    queryKey: ['admin-landing-currency'],
+    queryFn: () => apiGet<{ currency: string }>('/admin/landing-currency'),
+    staleTime: 30_000,
+  })
+
+  const currencyMut = useMutation({
+    mutationFn: (currency: string) => apiPatch('/admin/landing-currency', { currency }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-landing-currency'] }); toast.success(isAr ? 'تم تحديث العملة' : 'Currency updated') },
+    onError: () => toast.error(isAr ? 'خطأ' : 'Error'),
+  })
+
   const plans = data?.plans ?? []
+  const currency = currencyLabel(currencyData?.currency, isAr)
   const tenantCounts = data?.tenant_counts ?? {}
   const allModules = data?.all_modules ?? {}
   const moduleGroups = data?.module_groups ?? {}
@@ -160,14 +174,30 @@ export default function AdminPlansPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
           <Tag className="h-6 w-6 text-primary-500" />
           {isAr ? 'الخطط والأسعار' : 'Plans & Pricing'}
         </h1>
-        <button onClick={openCreate} className="btn btn-primary flex items-center gap-2">
-          <Plus className="h-4 w-4" /> {isAr ? 'خطة جديدة' : 'New Plan'}
-        </button>
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 rounded-lg border border-gray-200 dark:border-gray-600 px-2.5 py-1.5">
+            <Globe2 className="h-3.5 w-3.5 text-gray-400" />
+            <span className="text-xs text-gray-500">{isAr ? 'عملة صفحة الأسعار' : 'Landing currency'}</span>
+            <select
+              value={currencyData?.currency ?? 'EGP'}
+              onChange={(e) => currencyMut.mutate(e.target.value)}
+              disabled={currencyMut.isPending}
+              className="input !h-auto !py-1 !text-xs"
+            >
+              {LANDING_CURRENCIES.map((c) => (
+                <option key={c.code} value={c.code}>{c.code} ({isAr ? c.ar : c.en})</option>
+              ))}
+            </select>
+          </div>
+          <button onClick={openCreate} className="btn btn-primary flex items-center gap-2">
+            <Plus className="h-4 w-4" /> {isAr ? 'خطة جديدة' : 'New Plan'}
+          </button>
+        </div>
       </div>
 
       {/* Plans grid */}
@@ -201,10 +231,10 @@ export default function AdminPlansPage() {
               </div>
 
               <div className="flex items-baseline gap-1 mb-3 flex-wrap">
-                <span className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">${plan.monthly_price}</span>
+                <span className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">{plan.monthly_price} {currency}</span>
                 <span className="text-sm text-gray-400">/mo</span>
                 {plan.annual_price != null && (
-                  <span className="text-xs text-green-500 ms-2">${plan.annual_price}/yr</span>
+                  <span className="text-xs text-green-500 ms-2">{plan.annual_price} {currency}/yr</span>
                 )}
               </div>
 
@@ -246,11 +276,11 @@ export default function AdminPlansPage() {
             <input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} className="input w-full" />
           </div>
           <div>
-            <label className="label">{isAr ? 'السعر الشهري ($)' : 'Monthly Price ($)'}</label>
+            <label className="label">{isAr ? `السعر الشهري (${currency})` : `Monthly Price (${currency})`}</label>
             <input type="number" value={form.monthly_price} onChange={(e) => setForm((p) => ({ ...p, monthly_price: +e.target.value }))} className="input w-full" min={0} />
           </div>
           <div>
-            <label className="label">{isAr ? 'السعر السنوي ($)' : 'Annual Price ($)'}</label>
+            <label className="label">{isAr ? `السعر السنوي (${currency})` : `Annual Price (${currency})`}</label>
             <input type="number" value={form.annual_price ?? ''} onChange={(e) => setForm((p) => ({ ...p, annual_price: e.target.value ? +e.target.value : null }))} className="input w-full" min={0} />
           </div>
           <div>

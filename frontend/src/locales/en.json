@@ -1161,7 +1161,7 @@
       "subtitle": "Start your free trial. No credit card required.",
       "monthly": "Monthly",
       "annual": "Annual",
-      "save": "Save 17%",
+      "save": "Save {{percent}}%",
       "per_month": "/mo",
       "billed_as": "Billed as {{amount}}",
       "users_limited": "Up to {{count}} users",
@@ -1174,6 +1174,17 @@
       "view_payment_methods": "View payment methods",
       "or": "or",
       "contact_whatsapp": "contact us on WhatsApp"
+    },
+    "popup": {
+      "title": "Start managing your store free for 14 days",
+      "subtitle": "Try every feature of Nuqtah POS free, with no commitment.",
+      "feature1": "14-day free trial",
+      "feature2": "10% discount for the first 10 subscribers only",
+      "feature3": "Subscribe annually and get an extra month free",
+      "note": "No credit card required to start your trial.",
+      "limited_time": "Limited-time offer.",
+      "cta_primary": "Start free trial",
+      "cta_secondary": "View pricing"
     },
     "technology": {
       "eyebrow": "Architecture & Security",
@@ -1235,7 +1246,8 @@
     "footer_email_prefix": "Or email us at",
     "footer_ready": "Ready to start?",
     "footer_create_store": "Create your free store",
-    "footer_view_pricing": "View pricing"
+    "footer_view_pricing": "View pricing",
+    "trial_note": "Already have a store? Start your 14-day free trial first — no card required — and subscribe annually for 10% off plus an extra free month."
   },
 
   "back_to_home": "Back to home",

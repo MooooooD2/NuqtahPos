@@ -11,6 +11,8 @@ import {
 } from 'lucide-react'
 import { api } from '@/services/api'
 import { useUIStore } from '@/stores/uiStore'
+import TrialPopup from '@/components/landing/TrialPopup'
+import { currencyLabel } from '@/constants/currencies'
 
 /* ─── Shared scroll-reveal animation helpers ────────────────────────────── */
 
@@ -67,7 +69,7 @@ interface Plan {
   features: (PlanFeature | string)[]
 }
 interface PaymentMethod { id: number; method: string; account_number: string }
-interface ContactInfo   { whatsapp: string }
+interface ContactInfo   { whatsapp: string; currency?: string }
 
 /* ─── Static data ───────────────────────────────────────────────────────── */
 
@@ -276,6 +278,16 @@ export default function LandingPage() {
   const waLink = waNumber
     ? `https://wa.me/${waNumber.replace(/\D/g, '')}?text=${encodeURIComponent('Hello! I\'m interested in Nuqtah POS.')}`
     : null
+  const currency = currencyLabel(contact?.currency, language === 'ar')
+
+  const annualSavePercent = (() => {
+    const rates = plans
+      .filter((p) => p.annual_price && p.monthly_price > 0)
+      .map((p) => 1 - (p.annual_price as number) / (p.monthly_price * 12))
+      .filter((r) => r > 0)
+    if (!rates.length) return 0
+    return Math.round((rates.reduce((a, b) => a + b, 0) / rates.length) * 100)
+  })()
 
   return (
     <div className="min-h-screen bg-white text-slate-900 antialiased">
@@ -514,9 +526,9 @@ export default function LandingPage() {
                   }`}
                 >
                   {t(`landing.pricing.${c}`)}
-                  {c === 'annual' && (
+                  {c === 'annual' && annualSavePercent > 0 && (
                     <span className="ms-2 rounded-full bg-primary-100 px-2 py-0.5 text-[10px] font-semibold text-primary-700">
-                      {t('landing.pricing.save')}
+                      {t('landing.pricing.save', { percent: annualSavePercent })}
                     </span>
                   )}
                 </button>
@@ -540,7 +552,7 @@ export default function LandingPage() {
                   ? Math.round(plan.annual_price / 12)
                   : plan.monthly_price
                 const billedAs  = billingCycle === 'annual' && plan.annual_price
-                  ? `$${plan.annual_price}/${t('landing.pricing.annual').toLowerCase()}`
+                  ? `${plan.annual_price} ${currency}/${t('landing.pricing.annual').toLowerCase()}`
                   : null
 
                 return (
@@ -566,8 +578,9 @@ export default function LandingPage() {
                     {/* Header */}
                     <div className="mb-6">
                       <h3 className="mb-2 text-xl font-bold text-slate-900">{plan.name}</h3>
-                      <div className="flex items-baseline gap-1">
-                        <span className="text-4xl font-extrabold text-slate-900">${price}</span>
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-4xl font-extrabold text-slate-900">{price}</span>
+                        <span className="text-sm font-semibold text-slate-500">{currency}</span>
                         <span className="text-slate-500">{t('landing.pricing.per_month')}</span>
                       </div>
                       {billedAs && <p className="mt-1 text-xs text-slate-500">{t('landing.pricing.billed_as', { amount: billedAs })}</p>}
@@ -760,6 +773,8 @@ export default function LandingPage() {
           </motion.button>
         )}
       </AnimatePresence>
+
+      <TrialPopup />
 
     </div>
   )

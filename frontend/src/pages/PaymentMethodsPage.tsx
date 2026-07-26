@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, ArrowRight, Copy, Check, CreditCard, Wallet, Banknote, Smartphone, Landmark, Globe } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Copy, Check, CreditCard, Wallet, Banknote, Smartphone, Landmark, Globe, Sparkles } from 'lucide-react'
 import { api } from '@/services/api'
 import { useUIStore } from '@/stores/uiStore'
 
@@ -147,6 +147,11 @@ export default function PaymentMethodsPage() {
           <p className="text-slate-400">
             {t('payment_page.hero_subtitle')}
           </p>
+
+          <div className="mx-auto mt-6 flex max-w-xl items-start gap-3 rounded-2xl border border-primary-500/20 bg-primary-500/8 px-5 py-4 text-start">
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary-400" />
+            <p className="text-sm text-slate-300">{t('payment_page.trial_note')}</p>
+          </div>
         </div>
       </section>
 

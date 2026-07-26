@@ -62,7 +62,7 @@ Route::prefix('public')->group(function () {
     Route::get('/contact', function () {
         $settings = \Illuminate\Support\Facades\DB::connection('mysql')
             ->table('settings')
-            ->whereIn('key', ['store_name', 'store_phone', 'store_email', 'saas_whatsapp_number'])
+            ->whereIn('key', ['store_name', 'store_phone', 'store_email', 'saas_whatsapp_number', 'landing_currency'])
             ->pluck('value', 'key');
 
         // WhatsApp number: payment account → saas_whatsapp_number setting → store_phone
@@ -78,6 +78,7 @@ Route::prefix('public')->group(function () {
             'phone'    => $settings->get('store_phone', ''),
             'email'    => $settings->get('store_email', ''),
             'whatsapp' => $whatsapp,
+            'currency' => $settings->get('landing_currency', 'EGP'),
         ]);
     });
 });
@@ -533,6 +534,24 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->prefix('admin')->group(fun
             ->where('key', 'saas_whatsapp_number')
             ->update(['value' => $data['whatsapp'] ?? '']);
         return response()->json(['success' => true]);
+    });
+
+    // Landing page display currency (stored in central DB, shown on public pricing section)
+    Route::get('/landing-currency', function () {
+        $val = \Illuminate\Support\Facades\DB::connection('mysql')
+            ->table('settings')
+            ->where('key', 'landing_currency')
+            ->value('value');
+        return response()->json(['currency' => $val ?: 'EGP']);
+    });
+    Route::patch('/landing-currency', function (\Illuminate\Http\Request $request) {
+        $data = $request->validate([
+            'currency' => 'required|string|in:EGP,USD,SAR,AED,KWD,QAR,BHD,OMR,JOD',
+        ]);
+        \Illuminate\Support\Facades\DB::connection('mysql')
+            ->table('settings')
+            ->updateOrInsert(['key' => 'landing_currency'], ['value' => $data['currency']]);
+        return response()->json(['success' => true, 'currency' => $data['currency']]);
     });
 });
 
