@@ -455,14 +455,18 @@ export default function ProductsPage() {
             </div>
             <div>
               <label className="label">{t('category')}</label>
-              <select {...f("category")} className="input w-full">
-                <option value="">— Select category —</option>
+              <input
+                {...f("category")}
+                list="product-category-options"
+                className="input w-full"
+                placeholder={t('category')}
+                autoComplete="off"
+              />
+              <datalist id="product-category-options">
                 {categories.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
+                  <option key={c} value={c} />
                 ))}
-              </select>
+              </datalist>
             </div>
             <div>
               <label className="label">{t('barcode')}</label>
