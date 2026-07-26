@@ -18,6 +18,7 @@ interface Plan {
   id: string
   name: string
   monthly_price: number
+  annual_price: number | null
   trial_days: number
   features: ({ en: string; ar: string } | string)[]
 }
@@ -168,6 +169,7 @@ export default function RegisterPage() {
   }
   const [searchParams] = useSearchParams()
   const planId = searchParams.get('plan') ?? 'basic'
+  const billingCycle = searchParams.get('billing') === 'annual' ? 'annual' : 'monthly'
 
   const [step, setStep] = useState<1 | 2>(1)
   const [businessType, setBusinessType] = useState<BusinessType | null>(null)
@@ -189,8 +191,18 @@ export default function RegisterPage() {
 
   const currency = currencyLabel(contact?.currency, isAr)
   const promoPercent = contact?.promo_discount_percent ?? 0
-  const discountedMonthlyPrice = (price: number) =>
+  const applyPromo = (price: number) =>
     promoPercent > 0 ? Math.round(price * (1 - promoPercent / 100)) : price
+
+  const displayedPrice = plan
+    ? (billingCycle === 'annual' && plan.annual_price
+        ? Math.round(plan.annual_price / 12)
+        : plan.monthly_price)
+    : 0
+  const discountedMonthlyPrice = applyPromo(displayedPrice)
+  const billedAnnualTotal = billingCycle === 'annual' && plan?.annual_price
+    ? applyPromo(plan.annual_price)
+    : null
 
   const { register, handleSubmit, setError, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -386,8 +398,13 @@ export default function RegisterPage() {
                       </span>
                     </div>
                     <p className="text-xs text-slate-400">
-                      {t('register.price_after_trial', { price: discountedMonthlyPrice(plan.monthly_price), currency })}
+                      {t('register.price_after_trial', { price: discountedMonthlyPrice, currency })}
                     </p>
+                    {billedAnnualTotal !== null && (
+                      <p className="text-xs text-slate-500">
+                        {t('landing.pricing.billed_as', { amount: `${billedAnnualTotal} ${currency}/${t('landing.pricing.annual').toLowerCase()}` })}
+                      </p>
+                    )}
                     {plan.features.slice(0, 3).map((f, i) => (
                       <div key={i} className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
                         <Check className="h-3 w-3 shrink-0 text-navy-400" />

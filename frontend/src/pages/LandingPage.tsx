@@ -598,7 +598,7 @@ export default function LandingPage() {
 
                     {/* CTA */}
                     <Link
-                      to={`/register?plan=${plan.id}`}
+                      to={`/register?plan=${plan.id}&billing=${billingCycle}`}
                       className={`mb-7 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold transition-all ${accent.btn}`}
                     >
                       {t('landing.pricing.start_trial', { days: plan.trial_days })}
