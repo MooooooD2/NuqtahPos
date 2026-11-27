@@ -3180,7 +3180,7 @@ dependencies = [
 
 [[package]]
 name = "pos-enterprise"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "machine-uid",
  "rusqlite",

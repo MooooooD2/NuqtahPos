@@ -33,6 +33,7 @@ interface ApiProduct {
   low_stock: boolean;
   unit_name?: string | null;
   image_url?: string | null;
+  description?: string | null;
 }
 
 const emptyForm = {
@@ -41,6 +42,7 @@ const emptyForm = {
   cost_price: "",
   category: "",
   barcode: "",
+  description: "",
   min_stock: "5",
   initial_quantity: "0",
   quantity: "",
@@ -73,6 +75,8 @@ export default function ProductsPage() {
   const barcodeSvgRef = useRef<SVGSVGElement | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [lookingUp, setLookingUp] = useState(false);
+  const lastLookup = useRef("");
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -97,6 +101,67 @@ export default function ProductsPage() {
       // Ignore invalid barcode rendering until a valid value is entered.
     }
   }, [form.barcode]);
+
+  // Look a barcode up (POS catalog -> pharmacy -> public databases) and fill
+  // name, category, specs and image. Only fills empty fields; never the price.
+  const lookupBarcode = async (raw: string) => {
+    const code = raw.trim();
+    if (!/^[0-9]{6,14}$/.test(code) || code === lastLookup.current) return;
+    lastLookup.current = code;
+    setLookingUp(true);
+    try {
+      const res = await apiGet<{
+        found: boolean;
+        product?: { id: number; name: string };
+        external?: {
+          source: string; name: string; category?: string | null; image_url?: string | null;
+          specs: { key: string; label?: string; value: string }[];
+        } | null;
+      }>("/products/by-barcode", { barcode: code });
+
+      if (res?.found && res.product) {
+        // Barcode already belongs to a product in the catalog
+        if (modal === "add" || res.product.id !== editId) {
+          toast.error(`${t("barcode_already_used")}: ${res.product.name}`);
+        }
+        return;
+      }
+      const info = res?.external;
+      if (!info?.name) {
+        toast(t("barcode_not_found_anywhere"), { icon: "📦" });
+        return;
+      }
+      const specsText = info.specs
+        .map((s) => `${t(`spec_${s.key}`, { defaultValue: s.label ?? s.key })}: ${s.value}`)
+        .join("\n");
+      setForm((p) => ({
+        ...p,
+        name: p.name || info.name,
+        category: p.category || info.category || "",
+        description: p.description || specsText,
+      }));
+      toast.success(`✓ ${info.name}`);
+
+      // Attach the product photo when the image host allows downloading it (CORS)
+      if (info.image_url && !imageFile) {
+        try {
+          const r = await fetch(info.image_url);
+          const blob = r.ok ? await r.blob() : null;
+          if (blob && blob.type.startsWith("image/")) {
+            const ext = (blob.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
+            setImageFile(new File([blob], `${code}.${ext}`, { type: blob.type }));
+            setImagePreview(URL.createObjectURL(blob));
+          }
+        } catch {
+          /* host blocked the download; the user can still choose a photo */
+        }
+      }
+    } catch {
+      lastLookup.current = ""; // allow a retry after a network error
+    } finally {
+      setLookingUp(false);
+    }
+  };
 
   const generateBarcode = () => {
     const code = makeEan13();
@@ -150,12 +215,13 @@ export default function ProductsPage() {
 
   const f = (field: keyof typeof form) => ({
     value: form[field],
-    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
       setForm((p) => ({ ...p, [field]: e.target.value })),
   });
 
   const openAdd = () => {
     setForm({ ...emptyForm });
+    lastLookup.current = "";
     setEditId(null);
     setImageFile(null);
     setImagePreview(null);
@@ -168,11 +234,13 @@ export default function ProductsPage() {
       cost_price: p.cost_price ?? "",
       category: p.category ?? "",
       barcode: p.barcode ?? "",
+      description: p.description ?? "",
       min_stock: String(p.min_stock),
       initial_quantity: "",
       quantity: String(p.quantity),
     });
     setEditId(p.id);
+    lastLookup.current = p.barcode ?? "";
     setImageFile(null);
     setImagePreview(p.image_url ?? null);
     setModal("edit");
@@ -209,11 +277,11 @@ export default function ProductsPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.name || !form.price)
-      return toast.error("Name and price are required");
+    if (!form.name) return toast.error(t("product_name"));
     const payload: Record<string, unknown> = {
       name: form.name,
-      price: form.price,
+      price: form.price || "0",
+      description: form.description || undefined,
       cost_price: form.cost_price || "0",
       category: form.category || undefined,
       barcode: form.barcode || undefined,
@@ -431,7 +499,7 @@ export default function ProductsPage() {
               />
             </div>
             <div>
-              <label className="label">{t('selling_price')} *</label>
+              <label className="label">{t('selling_price')} <span className="text-gray-400 font-normal">({t('optional')})</span></label>
               <input
                 {...f("price")}
                 type="number"
@@ -439,7 +507,6 @@ export default function ProductsPage() {
                 min="0"
                 className="input w-full"
                 placeholder="0.00"
-                required
               />
             </div>
             <div>
@@ -473,6 +540,15 @@ export default function ProductsPage() {
               <div className="flex gap-2">
                 <input
                   {...f("barcode")}
+                  onKeyDown={(e) => {
+                    // Enter (typed or sent by a USB scanner) looks the barcode up
+                    // instead of submitting the form.
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      lookupBarcode(form.barcode);
+                    }
+                  }}
+                  onBlur={() => lookupBarcode(form.barcode)}
                   className="input flex-1"
                   placeholder="EAN / SKU"
                 />
@@ -487,6 +563,9 @@ export default function ProductsPage() {
                   <ScanLine className="h-4 w-4" />
                 </button>
               </div>
+              {lookingUp && (
+                <p className="mt-1 text-xs text-gray-400 animate-pulse">{t('barcode_looking_up')}</p>
+              )}
               <div className="mt-2 flex flex-wrap gap-2 items-center">
                 <button
                   type="button"
@@ -516,39 +595,23 @@ export default function ProductsPage() {
               {showScanner && (
                 <div className="mt-2">
                   <BarcodeScanner
-                    onScan={async (code) => {
+                    onScan={(code) => {
                       setShowScanner(false);
                       setForm((p) => ({ ...p, barcode: code }));
-                      // Auto-fetch product name from external database
-                      const res = await apiGet<{
-                        success: boolean;
-                        found: boolean;
-                        product?: { name: string };
-                        external?: { name: string; brand?: string } | null;
-                      }>("/products/by-barcode", { barcode: code }).catch(
-                        () => null,
-                      );
-                      if (res?.found && res.product?.name) {
-                        setForm((p) => ({ ...p, name: res.product!.name }));
-                        toast.success(
-                          `Found in database: ${res.product!.name}`,
-                        );
-                      } else if (res?.external?.name) {
-                        const name = res.external.brand
-                          ? `${res.external.name} — ${res.external.brand}`
-                          : res.external.name;
-                        setForm((p) => ({ ...p, name: p.name || name }));
-                        toast.success(`Found online: ${name}`);
-                      } else {
-                        toast("Barcode scanned — enter product name manually", {
-                          icon: "📦",
-                        });
-                      }
+                      lookupBarcode(code);
                     }}
                     onClose={() => setShowScanner(false)}
                   />
                 </div>
               )}
+            </div>
+            <div className="col-span-2">
+              <label className="label">{t('specifications')}</label>
+              <textarea
+                {...f("description")}
+                rows={4}
+                className="input w-full text-sm"
+              />
             </div>
             <div>
               <label className="label">{t('min_stock')}</label>

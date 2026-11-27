@@ -1329,5 +1329,7 @@
   "spec_dosage_form": "Dosage form",
   "spec_prescription": "Prescription",
   "spec_material": "Material",
-  "spec_multipack": "Multipack"
+  "spec_multipack": "Multipack",
+  "barcode_already_used": "This barcode already belongs to",
+  "barcode_looking_up": "Looking up barcode…"
 }

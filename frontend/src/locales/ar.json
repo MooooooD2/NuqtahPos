@@ -1328,5 +1328,7 @@
   "spec_dosage_form": "الشكل الدوائي",
   "spec_prescription": "يتطلب روشتة",
   "spec_material": "الخامة",
-  "spec_multipack": "عبوة متعددة"
+  "spec_multipack": "عبوة متعددة",
+  "barcode_already_used": "الباركود ده مستخدم بالفعل لمنتج",
+  "barcode_looking_up": "جاري البحث عن الباركود…"
 }
