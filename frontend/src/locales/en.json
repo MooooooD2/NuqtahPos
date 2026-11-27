@@ -1302,5 +1302,30 @@
     "validation_password": "Password must be at least 8 characters",
     "validation_password_confirm_required": "Please confirm your password",
     "validation_password_mismatch": "Passwords do not match"
-  }
+  },
+
+  "specifications": "Specifications",
+  "price_later_hint": "Price is not required now — you can set it later from the Products page",
+  "barcode_found_in": "Name and specifications found in {{source}} — review them and save",
+  "barcode_not_found_anywhere": "Barcode not found in any database — enter the product name manually",
+  "spec_name_en": "English name",
+  "spec_active_ingredient": "Active ingredient",
+  "spec_manufacturer": "Manufacturer",
+  "spec_pack_units": "Units per pack",
+  "spec_category": "Category",
+  "spec_uses": "Uses",
+  "spec_brand": "Brand",
+  "spec_size": "Size / weight",
+  "spec_type": "Type",
+  "spec_ingredients": "Ingredients",
+  "spec_packaging": "Packaging",
+  "spec_origin": "Countries",
+  "spec_model": "Model",
+  "spec_color": "Color",
+  "spec_weight": "Weight",
+  "spec_dimension": "Dimensions",
+  "spec_description": "Description",
+  "spec_strength": "Strength",
+  "spec_dosage_form": "Dosage form",
+  "spec_prescription": "Prescription"
 }

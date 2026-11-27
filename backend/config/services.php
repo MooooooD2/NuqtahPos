@@ -47,4 +47,12 @@ return [
         'instapay_id' => env('PAYMOB_INSTAPAY_ID', '01000000000'),
     ],
 
+    // Public barcode databases used to fill name + specs for unknown barcodes.
+    // Open Food Facts asks for a User-Agent like "AppName/Version (contact-email)".
+    'barcode_lookup' => [
+        'user_agent' => env('BARCODE_LOOKUP_USER_AGENT', 'POSEnterprise/1.0'),
+        'timeout' => (int) env('BARCODE_LOOKUP_TIMEOUT', 4),
+        'eg_drugs_url' => env('EG_DRUGS_API_URL', 'https://eg-drugs-api.mahmoudfalous.workers.dev'),
+    ],
+
 ];

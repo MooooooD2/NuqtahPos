@@ -63,6 +63,9 @@ export const useCartStore = create<CartStore>()(
       set((state) => {
         const existing = state.items.find((i) => i.product_id === product.id)
         if (existing) {
+          // Re-scan carries the latest server data — refresh the price snapshot
+          existing.product = product
+          existing.unit_price = product.price
           existing.quantity += quantity
           existing.subtotal = calcItemSubtotal(existing)
         } else {

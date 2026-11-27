@@ -1301,5 +1301,30 @@
     "validation_password": "كلمة المرور يجب أن تتكون من 8 أحرف على الأقل",
     "validation_password_confirm_required": "يرجى تأكيد كلمة المرور",
     "validation_password_mismatch": "كلمتا المرور غير متطابقتين"
-  }
+  },
+
+  "specifications": "المواصفات",
+  "price_later_hint": "السعر مش مطلوب دلوقتي — ممكن تحدده بعدين من صفحة المنتجات",
+  "barcode_found_in": "تم العثور على الاسم والمواصفات في {{source}} — راجعها واحفظ",
+  "barcode_not_found_anywhere": "الباركود غير موجود في أي قاعدة بيانات — أدخل اسم المنتج يدويًا",
+  "spec_name_en": "الاسم بالإنجليزية",
+  "spec_active_ingredient": "المادة الفعالة",
+  "spec_manufacturer": "الشركة المصنعة",
+  "spec_pack_units": "عدد الوحدات بالعبوة",
+  "spec_category": "التصنيف",
+  "spec_uses": "الاستخدامات",
+  "spec_brand": "العلامة التجارية",
+  "spec_size": "الحجم / الوزن",
+  "spec_type": "النوع",
+  "spec_ingredients": "المكونات",
+  "spec_packaging": "التغليف",
+  "spec_origin": "الدول",
+  "spec_model": "الموديل",
+  "spec_color": "اللون",
+  "spec_weight": "الوزن",
+  "spec_dimension": "الأبعاد",
+  "spec_description": "الوصف",
+  "spec_strength": "التركيز",
+  "spec_dosage_form": "الشكل الدوائي",
+  "spec_prescription": "يتطلب روشتة"
 }

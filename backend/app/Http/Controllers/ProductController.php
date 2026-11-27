@@ -8,7 +8,9 @@ use App\Http\Requests\StoreProductRequest;
 use App\Http\Requests\UpdateProductRequest;
 use App\Http\Requests\UploadProductImageRequest;
 use App\Http\Resources\ProductResource;
+use App\Models\Medicine;
 use App\Models\Product;
+use App\Services\BarcodeLookupService;
 use App\Services\DynamicPricingService;
 use App\Services\ImageUploadService;
 use App\Services\StockService;
@@ -16,7 +18,6 @@ use App\Traits\ApiResponse;
 use App\Traits\AuditLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
-use Throwable;
 
 /**
  * @group Products
@@ -31,6 +32,7 @@ class ProductController extends Controller
         private ProductRepositoryInterface $productRepo,
         private DynamicPricingService $pricing,
         private ImageUploadService $imageUpload,
+        private BarcodeLookupService $barcodeLookup,
     ) {}
 
     public function index()
@@ -128,58 +130,67 @@ class ProductController extends Controller
 
     public function lookupByBarcode(Request $request)
     {
-        $request->validate(['barcode' => 'required|string|max:100']);
-        $barcode = $request->barcode;
-        $product = Product::where('barcode', $barcode)->first();
+        $request->validate([
+            'barcode' => 'required|string|max:100',
+            'customer_group_id' => 'nullable|integer',
+        ]);
+        $barcode = trim($request->barcode);
+
+        // ── 1. Main catalog — always read fresh from the DB, with live pricing ──
+        $product = Product::with('unit:id,name,abbreviation')->where('barcode', $barcode)->first();
+        if ($product) {
+            $data = (new ProductResource($product))->toArray($request);
+            $priceData = $this->pricing->getEffectivePrice($product->id, 1, $request->integer('customer_group_id') ?: null);
+            $data['effective_price'] = $priceData['price'];
+            $data['discount_pct'] = $priceData['discount_pct'];
+            $data['price_rule'] = $priceData['rule'];
+            $data['has_discount'] = $priceData['has_discount'];
+
+            return $this->success(['found' => true, 'product' => $data, 'medicine' => null, 'external' => null]);
+        }
+
+        // ── 2. Pharmacy catalog (medicines table) ───────────────────────────────
+        $medicine = Medicine::where('barcode', $barcode)->where('is_active', true)->first();
+
+        // ── 3. Public databases (name + specs only, never a price) ──────────────
+        $external = $medicine ? $this->medicineInfo($medicine) : $this->barcodeLookup->lookup($barcode);
 
         return $this->success([
-            'found' => (bool) $product,
-            'product' => $product ? new ProductResource($product) : null,
-            // Only query external APIs when the barcode isn't in our system
-            'external' => $product ? null : $this->fetchExternalBarcode($barcode),
+            'found' => false,
+            'product' => null,
+            'external' => $external,
         ]);
     }
 
-    /**
-     * Try to resolve a barcode against public product databases.
-     * Primary : UPCitemdb  (EAN-13, UPC-A, UPC-E — general retail, 100 req/day free).
-     * Fallback : Open Food Facts (food/drink — unlimited, free).
-     * Returns [name, brand] or null on failure/not-found.
-     */
-    private function fetchExternalBarcode(string $barcode): ?array
+    /** Normalise a local pharmacy record to the same shape as BarcodeLookupService results. */
+    private function medicineInfo(Medicine $m): array
     {
-        // ── 1. UPCitemdb ────────────────────────────────────────────────────
-        try {
-            $res = Http::timeout(3)
-                ->get('https://api.upcitemdb.com/prod/trial/lookup', ['upc' => $barcode]);
-            $item = $res->ok() ? $res->json('items.0') : null;
-            if ($item && ! empty($item['title'])) {
-                return array_filter([
-                    'name' => $item['title'],
-                    'brand' => $item['brand'] ?? null,
-                ], fn ($v) => $v !== null);
+        $specs = [];
+        foreach ([
+            'name_en' => $m->name_en,
+            'active_ingredient' => $m->generic_name,
+            'strength' => $m->strength,
+            'dosage_form' => $m->dosage_form,
+            'manufacturer' => $m->manufacturer,
+            'category' => $m->category,
+            'prescription' => $m->requires_prescription ? 'Rx' : null,
+        ] as $key => $value) {
+            if (filled($value)) {
+                $specs[] = ['key' => $key, 'value' => (string) $value];
             }
-        } catch (Throwable) {
         }
 
-        // ── 2. Open Food Facts (covers food/drink) ───────────────────────────
-        try {
-            $res = Http::timeout(3)
-                ->get(
-                    "https://world.openfoodfacts.org/api/v2/product/{$barcode}",
-                    ['fields' => 'product_name,brands'],
-                );
-            $prod = $res->ok() ? $res->json('product') : null;
-            if ($prod && ! empty($prod['product_name'])) {
-                return array_filter([
-                    'name' => $prod['product_name'],
-                    'brand' => $prod['brands'] ?? null,
-                ], fn ($v) => $v !== null);
-            }
-        } catch (Throwable) {
-        }
-
-        return null;
+        return [
+            'source' => 'pharmacy',
+            'source_url' => null,
+            'name' => trim($m->name_ar . ($m->strength ? ' ' . $m->strength : '')),
+            'name_ar' => $m->name_ar,
+            'name_en' => $m->name_en,
+            'brand' => $m->manufacturer,
+            'category' => 'Pharmacy',
+            'image_url' => null,
+            'specs' => $specs,
+        ];
     }
 
     public function addStock(AddStockRequest $request, Product $product)

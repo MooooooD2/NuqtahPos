@@ -22,6 +22,13 @@ class StoreProductRequest extends FormRequest
         if ($this->has('name')) {
             $this->merge(['name' => strip_tags($this->name)]);
         }
+        // Price is optional at creation (e.g. product added from a barcode scan) — default to 0
+        if (! $this->filled('price')) {
+            $this->merge(['price' => 0]);
+        }
+        if ($this->has('description')) {
+            $this->merge(['description' => strip_tags((string) $this->description)]);
+        }
     }
 
     public function rules(): array
@@ -37,6 +44,7 @@ class StoreProductRequest extends FormRequest
             'reorder_qty' => 'nullable|integer|min:0|max:999999',
             'barcode' => 'nullable|string|max:100|unique:products,barcode',
             'category' => 'nullable|string|max:100',
+            'description' => 'nullable|string|max:5000',
             'supplier' => 'nullable|string|max:255',
             'unit_id' => 'nullable|integer|exists:units,id',
             'tax_category_id' => 'nullable|integer|exists:tax_categories,id',

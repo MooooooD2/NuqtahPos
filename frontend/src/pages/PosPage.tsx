@@ -35,7 +35,20 @@ interface BarcodeRes {
   success: boolean
   found: boolean
   product?: ApiProduct
-  external?: { name: string; brand?: string } | null
+  // Not in the POS catalog — name + specs from the pharmacy catalog or a public database (no price)
+  external?: BarcodeInfo | null
+}
+interface BarcodeInfo {
+  source: string; source_url?: string | null
+  name: string; name_ar?: string | null; name_en?: string | null
+  brand?: string | null; category?: string | null; image_url?: string | null
+  specs: { key: string; value: string }[]
+}
+
+const SOURCE_LABELS: Record<string, string> = {
+  pharmacy: 'Pharmacy catalog', 'eg-drugs': 'EG Drugs', openfoodfacts: 'Open Food Facts',
+  openbeautyfacts: 'Open Beauty Facts', openproductsfacts: 'Open Products Facts',
+  openpetfoodfacts: 'Open Pet Food Facts', upcitemdb: 'UPCitemdb',
 }
 
 function toCartProduct(p: ApiProduct): Product {
@@ -69,7 +82,8 @@ export default function PosPage() {
   const [discountInput, setDiscountInput] = useState('')
   // New-product-from-barcode dialog state
   const [newProductModal, setNewProductModal] = useState<{
-    barcode: string; name: string; brand?: string; price: string
+    barcode: string; name: string; price: string; category: string; description: string
+    info: BarcodeInfo | null
   } | null>(null)
   const [creatingProduct, setCreatingProduct] = useState(false)
   const [printInvoice, setPrintInvoice] = useState<PrintableInvoice | null>(null)
@@ -89,6 +103,9 @@ export default function PosPage() {
     queryKey: ['pos-products', search, category],
     queryFn: () => apiGet<ProductsApiResponse>('/products', { search: search || undefined, category: category || undefined, per_page: 60, with_pricing: true }),
     staleTime: 30_000,
+    // Keep displayed prices/stock in sync with changes made from other devices
+    refetchInterval: isOnline ? 60_000 : false,
+    refetchOnWindowFocus: true,
     networkMode: 'offlineFirst',
     retry: isOnline ? 3 : false,
   })
@@ -120,37 +137,52 @@ export default function PosPage() {
   const handleBarcodeScanned = useCallback(async (code: string) => {
     setShowScanner(false)
 
-    // 1. Check local cache first (works offline)
     const local = products.find((p) => p.barcode === code)
-    if (local) { cart.addItem(toCartProduct(local)); toast.success(`✓ ${local.name}`); return }
+    const addLocal = () => {
+      if (!local) return false
+      cart.addItem(toCartProduct(local)); toast.success(`✓ ${local.name}`)
+      return true
+    }
 
-    // 2. Query backend — searches DB + external databases (UPCitemdb, Open Food Facts)
+    // Offline: the loaded product list is the only source available
+    if (!isOnline) {
+      if (!addLocal()) toast.error(t('product_not_found'))
+      return
+    }
+
+    // Online: always ask the server so price, discounts and stock are current.
+    // It searches products → pharmacy medicines → public barcode databases.
     const loadingId = `barcode-${code}`
-    toast.loading(`Looking up barcode ${code}…`, { id: loadingId })
+    if (!local) toast.loading(`Looking up barcode ${code}…`, { id: loadingId })
     try {
-      const res = await apiGet<BarcodeRes>('/products/by-barcode', { barcode: code })
+      const res = await apiGet<BarcodeRes>('/products/by-barcode', {
+        barcode: code,
+        customer_group_id: cart.customer?.customer_group_id || undefined,
+      })
       toast.dismiss(loadingId)
 
       if (res.found && res.product) {
-        // Found in local DB
         cart.addItem(toCartProduct(res.product))
         toast.success(`✓ ${res.product.name}`)
       } else if (res.external?.name) {
-        // Found in external database — prompt to create
-        const fullName = res.external.brand
-          ? `${res.external.name} — ${res.external.brand}`
-          : res.external.name
-        setNewProductModal({ barcode: code, name: fullName, brand: res.external.brand, price: '0.00' })
+        // Name + specs from the pharmacy catalog / public databases — price is left to the store
+        const info = res.external
+        setNewProductModal({
+          barcode: code, name: info.name, price: '',
+          category: info.category ?? '',
+          description: info.specs.map((s) => `${t(`spec_${s.key}`, { defaultValue: s.key })}: ${s.value}`).join('\n'),
+          info,
+        })
       } else {
-        // Not found anywhere — still offer to create manually
-        setNewProductModal({ barcode: code, name: '', brand: undefined, price: '0.00' })
+        setNewProductModal({ barcode: code, name: '', price: '', category: '', description: '', info: null })
         toast.error(t('product_not_found'))
       }
     } catch {
       toast.dismiss(loadingId)
-      toast.error(t('error'))
+      // Network hiccup — fall back to the loaded list rather than blocking the sale
+      if (!addLocal()) toast.error(t('error'))
     }
-  }, [products, cart])
+  }, [products, cart, isOnline, t])
 
   const handleCreateAndAdd = async () => {
     if (!newProductModal?.name.trim()) return toast.error(t('product_name'))
@@ -161,6 +193,8 @@ export default function PosPage() {
         barcode: newProductModal.barcode,
         price: parseFloat(newProductModal.price) || 0,
         cost_price: 0,
+        category: newProductModal.category.trim() || undefined,
+        description: newProductModal.description.trim() || undefined,
         initial_quantity: 0,
         min_stock: 5,
       })
@@ -673,22 +707,42 @@ export default function PosPage() {
       {/* New Product from Barcode Modal */}
       {newProductModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-md p-6 space-y-4">
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                {newProductModal.name ? <Globe className="h-5 w-5 text-green-500" /> : <PackagePlus className="h-5 w-5 text-primary-500" />}
-                {newProductModal.name ? t('add_product') : t('add_product')}
+                {newProductModal.info ? <Globe className="h-5 w-5 text-green-500" /> : <PackagePlus className="h-5 w-5 text-primary-500" />}
+                {t('add_product')}
               </h2>
               <button onClick={() => setNewProductModal(null)} className="text-gray-400 hover:text-gray-600"><X className="h-5 w-5" /></button>
             </div>
 
-            {newProductModal.name ? (
+            {newProductModal.info ? (
               <div className="bg-green-50 dark:bg-green-900/20 rounded-lg p-3 text-sm text-green-700 dark:text-green-300">
-                Found in external database — review and save to your catalog
+                {t('barcode_found_in', { source: SOURCE_LABELS[newProductModal.info.source] ?? newProductModal.info.source })}
+                {newProductModal.info.source_url && (
+                  <a href={newProductModal.info.source_url} target="_blank" rel="noreferrer" className="ms-1 underline">↗</a>
+                )}
               </div>
             ) : (
               <div className="bg-amber-50 dark:bg-amber-900/20 rounded-lg p-3 text-sm text-amber-700 dark:text-amber-300">
-                Barcode not found in any database — enter the product name manually
+                {t('barcode_not_found_anywhere')}
+              </div>
+            )}
+
+            {newProductModal.info && (newProductModal.info.image_url || newProductModal.info.specs.length > 0) && (
+              <div className="flex gap-3 rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+                {newProductModal.info.image_url && (
+                  <img src={newProductModal.info.image_url} alt="" referrerPolicy="no-referrer"
+                    className="h-24 w-24 flex-shrink-0 rounded object-contain bg-white" />
+                )}
+                <dl className="min-w-0 flex-1 space-y-1 text-xs">
+                  {newProductModal.info.specs.map((s) => (
+                    <div key={s.key} className="flex gap-2">
+                      <dt className="flex-shrink-0 font-medium text-gray-500 dark:text-gray-400">{t(`spec_${s.key}`, { defaultValue: s.key })}:</dt>
+                      <dd className="min-w-0 text-gray-800 dark:text-gray-200 line-clamp-3 break-words">{s.value}</dd>
+                    </div>
+                  ))}
+                </dl>
               </div>
             )}
 
@@ -709,7 +763,23 @@ export default function PosPage() {
                 />
               </div>
               <div>
-                <label className="label">{t('selling_price')}</label>
+                <label className="label">{t('category')}</label>
+                <input
+                  value={newProductModal.category}
+                  onChange={(e) => setNewProductModal((p) => p ? { ...p, category: e.target.value } : null)}
+                  className="input w-full"
+                />
+              </div>
+              <div>
+                <label className="label">{t('specifications')}</label>
+                <textarea
+                  value={newProductModal.description}
+                  onChange={(e) => setNewProductModal((p) => p ? { ...p, description: e.target.value } : null)}
+                  className="input w-full text-sm" rows={4}
+                />
+              </div>
+              <div>
+                <label className="label">{t('selling_price')} <span className="text-gray-400 font-normal">({t('optional')})</span></label>
                 <input
                   type="number" step="0.01" min="0"
                   value={newProductModal.price}
@@ -717,7 +787,7 @@ export default function PosPage() {
                   className="input w-full"
                   placeholder="0.00"
                 />
-                <p className="text-xs text-gray-400 mt-1">You can update the price later in the Products page</p>
+                <p className="text-xs text-gray-400 mt-1">{t('price_later_hint')}</p>
               </div>
             </div>
 
