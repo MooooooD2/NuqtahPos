@@ -23,7 +23,8 @@ echo.
 echo [2/3] Locating NSIS installer...
 set "NSIS_DIR=%~dp0desktop\src-tauri\target\release\bundle\nsis"
 set "INSTALLER="
-for %%f in ("%NSIS_DIR%\*-setup.exe") do set "INSTALLER=%%f"
+REM Pick the most recently built installer (sorted by date, oldest first -> last wins)
+for /f "delims=" %%f in ('dir /b /o:d "%NSIS_DIR%\*-setup.exe" 2^>nul') do set "INSTALLER=%NSIS_DIR%\%%f"
 
 if not defined INSTALLER (
     echo ERROR: NSIS installer not found in:

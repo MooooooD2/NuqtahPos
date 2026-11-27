@@ -1,6 +1,6 @@
 [package]
 name = "pos-enterprise"
-version = "1.0.0"
+version = "1.0.1"
 description = "POS Enterprise Desktop App"
 authors = ["POS Enterprise Team"]
 edition = "2021"
