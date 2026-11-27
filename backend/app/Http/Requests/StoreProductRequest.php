@@ -44,7 +44,7 @@ class StoreProductRequest extends FormRequest
             'reorder_qty' => 'nullable|integer|min:0|max:999999',
             'barcode' => 'nullable|string|max:100|unique:products,barcode',
             'category' => 'nullable|string|max:100',
-            'description' => 'nullable|string|max:5000',
+            'description' => 'nullable|string|max:15000', // TEXT column = 65,535 bytes; 15k chars is safe even at 4 bytes/char
             'supplier' => 'nullable|string|max:255',
             'unit_id' => 'nullable|integer|exists:units,id',
             'tax_category_id' => 'nullable|integer|exists:tax_categories,id',
