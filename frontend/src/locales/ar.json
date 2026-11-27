@@ -1326,5 +1326,7 @@
   "spec_description": "الوصف",
   "spec_strength": "التركيز",
   "spec_dosage_form": "الشكل الدوائي",
-  "spec_prescription": "يتطلب روشتة"
+  "spec_prescription": "يتطلب روشتة",
+  "spec_material": "الخامة",
+  "spec_multipack": "عبوة متعددة"
 }

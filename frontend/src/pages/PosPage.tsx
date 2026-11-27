@@ -42,13 +42,14 @@ interface BarcodeInfo {
   source: string; source_url?: string | null
   name: string; name_ar?: string | null; name_en?: string | null
   brand?: string | null; category?: string | null; image_url?: string | null
-  specs: { key: string; value: string }[]
+  specs: { key: string; label?: string; value: string }[]
 }
 
 const SOURCE_LABELS: Record<string, string> = {
   pharmacy: 'Pharmacy catalog', 'eg-drugs': 'EG Drugs', openfoodfacts: 'Open Food Facts',
   openbeautyfacts: 'Open Beauty Facts', openproductsfacts: 'Open Products Facts',
   openpetfoodfacts: 'Open Pet Food Facts', upcitemdb: 'UPCitemdb',
+  goupc: 'Go-UPC', barcodelookup: 'Barcode Lookup', upcdatabase: 'UPCDatabase.org', eansearch: 'EAN-Search.org',
 }
 
 function toCartProduct(p: ApiProduct): Product {
@@ -170,7 +171,7 @@ export default function PosPage() {
         setNewProductModal({
           barcode: code, name: info.name, price: '',
           category: info.category ?? '',
-          description: info.specs.map((s) => `${t(`spec_${s.key}`, { defaultValue: s.key })}: ${s.value}`).join('\n'),
+          description: info.specs.map((s) => `${t(`spec_${s.key}`, { defaultValue: s.label ?? s.key })}: ${s.value}`).join('\n'),
           info,
         })
       } else {
@@ -318,6 +319,17 @@ export default function PosPage() {
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
               <input ref={searchRef} value={search} onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  // Enter on a barcode-like value (typed by hand or by a USB scanner into
+                  // this field) → run the barcode lookup instead of leaving it as a filter.
+                  const code = search.trim()
+                  if (e.key === 'Enter' && /^[0-9]{6,14}$/.test(code)) {
+                    e.preventDefault()
+                    e.stopPropagation() // keep the global keyboard-scanner listener from firing twice
+                    setSearch('')
+                    handleBarcodeScanned(code)
+                  }
+                }}
                 placeholder={t('search_product')} className="input pl-9 w-full" />
               {search && <button className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" onClick={() => setSearch('')}><X className="h-4 w-4" /></button>}
             </div>
@@ -738,7 +750,7 @@ export default function PosPage() {
                 <dl className="min-w-0 flex-1 space-y-1 text-xs">
                   {newProductModal.info.specs.map((s) => (
                     <div key={s.key} className="flex gap-2">
-                      <dt className="flex-shrink-0 font-medium text-gray-500 dark:text-gray-400">{t(`spec_${s.key}`, { defaultValue: s.key })}:</dt>
+                      <dt className="flex-shrink-0 font-medium text-gray-500 dark:text-gray-400">{t(`spec_${s.key}`, { defaultValue: s.label ?? s.key })}:</dt>
                       <dd className="min-w-0 text-gray-800 dark:text-gray-200 line-clamp-3 break-words">{s.value}</dd>
                     </div>
                   ))}

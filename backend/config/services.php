@@ -53,6 +53,12 @@ return [
         'user_agent' => env('BARCODE_LOOKUP_USER_AGENT', 'POSEnterprise/1.0'),
         'timeout' => (int) env('BARCODE_LOOKUP_TIMEOUT', 4),
         'eg_drugs_url' => env('EG_DRUGS_API_URL', 'https://eg-drugs-api.mahmoudfalous.workers.dev'),
+        // Optional keyed databases — each is used only when its key is set, and only
+        // after the free sources found nothing.
+        'go_upc_key' => env('GO_UPC_API_KEY'),                 // go-upc.com — 500M+ products, paid
+        'barcode_lookup_key' => env('BARCODE_LOOKUP_API_KEY'), // barcodelookup.com — paid
+        'upcdatabase_key' => env('UPCDATABASE_API_KEY'),       // upcdatabase.org — free 100/day
+        'ean_search_token' => env('EAN_SEARCH_TOKEN'),         // ean-search.org — 1.3B barcodes, paid
     ],
 
 ];

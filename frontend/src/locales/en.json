@@ -1327,5 +1327,7 @@
   "spec_description": "Description",
   "spec_strength": "Strength",
   "spec_dosage_form": "Dosage form",
-  "spec_prescription": "Prescription"
+  "spec_prescription": "Prescription",
+  "spec_material": "Material",
+  "spec_multipack": "Multipack"
 }
